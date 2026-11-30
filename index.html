@@ -1,0 +1,931 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>오늘의 한 줄 - 감성 일기장</title>
+    <!-- Tailwind CSS 로드 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Gowun Batang (고운 바탕 - 감성적인 세리프체) & Pretendard -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Noto+Sans+KR:wght@300;400;500&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- html2canvas (일기 카드를 이미지로 저장하기 위한 라이브러리) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+    <style>
+        /* 커스텀 폰트 및 기본 스타일 */
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            transition: background-color 0.5s ease, color 0.5s ease;
+        }
+        .font-serif-kr {
+            font-family: 'Gowun Batang', serif;
+        }
+        /* 미세한 종이 질감 효과 */
+        .paper-texture {
+            background-image: radial-gradient(rgba(0, 0, 0, 0.03) 1px, transparent 0);
+            background-size: 20px 20px;
+        }
+        .dark .paper-texture {
+            background-image: radial-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 0);
+            background-size: 20px 20px;
+        }
+        /* 부드러운 페이드인 애니메이션 */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        /* 콩 아이콘 바운스 효과 */
+        .bean-circle {
+            transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease;
+        }
+        .bean-circle:hover {
+            transform: scale(1.1);
+        }
+        /* 스크롤바 숨김 (깔끔한 UI) */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(156, 163, 175, 0.3);
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body class="bg-[#FAF7F2] text-[#3A3532] paper-texture min-h-screen flex flex-col justify-between selection:bg-[#E6D5C3] selection:text-[#3A3532]">
+
+    <!-- 상단 헤더 -->
+    <header class="w-full max-w-3xl mx-auto px-6 py-8 flex justify-between items-center">
+        <div>
+            <h1 class="font-serif-kr text-2xl sm:text-3xl font-bold tracking-tight flex items-center gap-2">
+                <span>오늘의 한 줄</span>
+                <span class="text-xs font-sans font-normal px-2 py-0.5 rounded-full bg-[#EFE9E0] text-[#7A6F67] dark:bg-[#2C2A29] dark:text-[#A8A29E]">감성 일기</span>
+            </h1>
+            <p id="current-date" class="text-xs sm:text-sm text-[#8C827A] mt-1 font-light"></p>
+        </div>
+
+        <!-- 뷰 전환(캘린더 / 타임라인) 및 테마 변경 버튼 -->
+        <div class="flex items-center gap-2">
+            <div class="bg-white/80 dark:bg-[#262423] p-1 rounded-full border border-[#EAE3D9] dark:border-[#363331] flex items-center shadow-sm">
+                <button id="view-calendar-btn" class="px-3 py-1.5 rounded-full text-xs font-medium bg-[#4A423D] text-white dark:bg-[#E6D5C3] dark:text-[#22201F] transition-all flex items-center gap-1.5">
+                    <i data-lucide="calendar" class="w-3.5 h-3.5"></i>
+                    <span>캘린더</span>
+                </button>
+                <button id="view-list-btn" class="px-3 py-1.5 rounded-full text-xs font-medium text-[#7A6F67] dark:text-[#A8A29E] hover:text-[#3A3532] transition-all flex items-center gap-1.5">
+                    <i data-lucide="list" class="w-3.5 h-3.5"></i>
+                    <span>한 줄 모아보기</span>
+                </button>
+            </div>
+            <button id="theme-toggle" aria-label="테마 변경" class="p-2.5 rounded-full bg-white/80 dark:bg-[#262423] shadow-sm border border-[#EAE3D9] dark:border-[#363331] hover:scale-105 transition-transform">
+                <i data-lucide="moon" class="w-4 h-4 text-[#5C534E] dark:hidden"></i>
+                <i data-lucide="sun" class="w-4 h-4 text-[#E6D5C3] hidden dark:block"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- 메인 컨텐츠 영역 -->
+    <main class="w-full max-w-3xl mx-auto px-6 flex-grow flex flex-col gap-8">
+        
+        <!-- 1. 캘린더 뷰 섹션 (이미지처럼 날짜별 아이콘 한눈에 보기) -->
+        <section id="calendar-section" class="bg-white/90 dark:bg-[#22201F]/90 backdrop-blur-sm rounded-3xl p-6 sm:p-8 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-[#EFE9E0] dark:border-[#33302E] animate-fade-in">
+            <!-- 월 이동 헤더 -->
+            <div class="flex items-center justify-between mb-6">
+                <button id="prev-month" class="p-2 rounded-full hover:bg-[#FAF7F2] dark:hover:bg-[#2C2A29] text-[#7A6F67] transition-colors">
+                    <i data-lucide="chevron-left" class="w-5 h-5"></i>
+                </button>
+                <div class="text-center">
+                    <h2 id="calendar-month-title" class="font-serif-kr text-lg sm:text-xl font-bold text-[#3A3532] dark:text-[#F5F2EB]">2026년 11월</h2>
+                    <p class="text-[11px] text-[#9A8F86] mt-0.5">날짜를 눌러 아이콘과 한 줄을 기록하세요</p>
+                </div>
+                <button id="next-month" class="p-2 rounded-full hover:bg-[#FAF7F2] dark:hover:bg-[#2C2A29] text-[#7A6F67] transition-colors">
+                    <i data-lucide="chevron-right" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- 요일 헤더 -->
+            <div class="grid grid-cols-7 text-center text-xs font-medium text-[#9A8F86] mb-3">
+                <div class="text-rose-400/80">일</div>
+                <div>월</div>
+                <div>화</div>
+                <div>수</div>
+                <div>목</div>
+                <div>금</div>
+                <div class="text-sky-500/80">토</div>
+            </div>
+
+            <!-- 달력 그리드 (날짜별 콩 아이콘 렌더링) -->
+            <div id="calendar-grid" class="grid grid-cols-7 gap-y-4 gap-x-1 sm:gap-x-3 justify-items-center">
+                <!-- 자바스크립트로 날짜 셀 생성 -->
+            </div>
+        </section>
+
+        <!-- 2. 선택된 날짜의 기록 & 아이콘 선택 카드 -->
+        <section id="editor-section" class="bg-white/90 dark:bg-[#22201F]/90 backdrop-blur-sm rounded-3xl p-6 sm:p-8 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-[#EFE9E0] dark:border-[#33302E] transition-all">
+            <div class="flex flex-col gap-5">
+                <!-- 선택된 날짜 표시 & 감성 질문 -->
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-[#F2ECE4] dark:border-[#2E2B29]">
+                    <div class="flex items-center gap-2">
+                        <span id="selected-date-badge" class="px-3 py-1 rounded-full bg-[#4A423D] dark:bg-[#E6D5C3] text-white dark:text-[#22201F] text-xs font-medium">
+                            11월 30일 (월)
+                        </span>
+                        <span class="text-xs text-[#8C827A]">오늘의 기분 아이콘을 골라주세요</span>
+                    </div>
+                    <button id="refresh-prompt" title="다른 질문 보기" class="text-xs text-[#9A8F86] hover:text-[#3A3532] dark:hover:text-[#E6D5C3] transition-colors flex items-center gap-1 self-end sm:self-auto">
+                        <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                        <span>영감 질문 바꾸기</span>
+                    </button>
+                </div>
+
+                <!-- 아이콘 선택 영역 (하루콩 스타일 표정 콩 + 날씨/활동 아이콘) -->
+                <div class="flex flex-col gap-3">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-medium text-[#7A6F67] dark:text-[#A8A29E]">감정 & 하루 아이콘</span>
+                        <button id="open-custom-icon-modal" class="text-xs text-[#8C827A] hover:text-[#3A3532] dark:hover:text-[#E6D5C3] flex items-center gap-1 underline underline-offset-2">
+                            <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i>
+                            <span>나만의 아이콘 추가</span>
+                        </button>
+                    </div>
+                    
+                    <!-- 아이콘 버튼 그리드 -->
+                    <div id="icon-selector-grid" class="grid grid-cols-5 sm:grid-cols-8 gap-2.5">
+                        <!-- 자바스크립트로 아이콘 버튼 렌더링 -->
+                    </div>
+                </div>
+
+                <!-- 한 줄 입력창 (선택 사항 - 아이콘만 남겨도 됨!) -->
+                <div class="relative pt-2">
+                    <p id="daily-prompt" class="text-xs text-[#9A8F86] font-serif-kr italic mb-2">
+                        "오늘 당신의 마음을 가장 따뜻하게 울린 순간은 무엇인가요?"
+                    </p>
+                    <textarea 
+                        id="diary-input" 
+                        rows="2" 
+                        maxlength="100"
+                        placeholder="글 쓰기 귀찮은 날엔 아이콘만 골라 저장해도 좋아요! (한 줄 입력은 선택)" 
+                        class="w-full bg-[#FAF7F2]/60 dark:bg-[#1A1918]/60 rounded-2xl p-4 font-serif-kr text-base sm:text-lg leading-relaxed resize-none focus:outline-none focus:ring-1 focus:ring-[#D6CEC5] placeholder:text-[#B8AFA6] dark:placeholder:text-[#57534E] text-[#2C2825] dark:text-[#F5F2EB]"
+                    ></textarea>
+                    <div class="flex justify-between items-center mt-2">
+                        <span class="text-[11px] text-[#9A8F86]">💡 아이콘만 선택하고 바로 저장할 수 있어요</span>
+                        <span id="char-count" class="text-xs text-[#A89F96]">0 / 100</span>
+                    </div>
+                </div>
+
+                <!-- 저장 버튼 -->
+                <div class="flex justify-end gap-2">
+                    <button id="delete-day-btn" class="hidden px-4 py-2.5 rounded-full border border-rose-200 dark:border-rose-900/50 text-rose-500 text-xs font-medium hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-all">
+                        기록 비우기
+                    </button>
+                    <button id="save-btn" class="w-full sm:w-auto px-7 py-2.5 rounded-full bg-[#4A423D] hover:bg-[#332D2A] dark:bg-[#E6D5C3] dark:hover:bg-[#D5C0AA] text-white dark:text-[#22201F] text-sm font-medium transition-all shadow-sm flex items-center justify-center gap-2 active:scale-95">
+                        <i data-lucide="check" class="w-4 h-4"></i>
+                        <span>이 날의 기록 남기기</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- 3. 지난 기록 타임라인 섹션 (한 줄 모아보기 뷰) -->
+        <section id="timeline-section" class="hidden flex-col gap-5 pb-12 animate-fade-in">
+            <div class="flex items-center justify-between px-1">
+                <h2 class="font-serif-kr text-lg font-bold text-[#4A423D] dark:text-[#E6D5C3] flex items-center gap-2">
+                    <span>쌓여가는 마음의 조각들</span>
+                    <span id="total-count" class="text-xs font-sans font-normal px-2 py-0.5 rounded-full bg-[#EFE9E0] dark:bg-[#2C2A29] text-[#7A6F67]">0</span>
+                </h2>
+                
+                <!-- 필터 (전체 / 북마크) -->
+                <div class="flex items-center gap-2 text-xs">
+                    <button id="filter-all" class="font-medium text-[#3A3532] dark:text-[#F5F2EB] underline underline-offset-4">전체</button>
+                    <span class="text-[#D6CEC5]">|</span>
+                    <button id="filter-fav" class="text-[#8C827A] hover:text-[#3A3532] dark:hover:text-[#F5F2EB]">소중한 순간만</button>
+                </div>
+            </div>
+
+            <!-- 일기 카드 리스트 컨테이너 -->
+            <div id="diary-list" class="flex flex-col gap-4">
+                <!-- 자바스크립트로 카드가 렌더링됩니다 -->
+            </div>
+
+            <!-- 기록이 없을 때 표시되는 빈 상태 화면 -->
+            <div id="empty-state" class="hidden py-16 text-center flex flex-col items-center justify-center gap-3 text-[#9A8F86]">
+                <i data-lucide="book-open" class="w-10 h-10 stroke-[1.2] opacity-60"></i>
+                <p class="font-serif-kr text-sm">아직 기록된 순간이 없습니다.<br>캘린더에서 오늘의 아이콘을 선택해보세요.</p>
+            </div>
+        </section>
+    </main>
+
+    <!-- 하단 푸터 -->
+    <footer class="w-full py-6 text-center text-xs text-[#A89F96] border-t border-[#EFE9E0]/60 dark:border-[#2C2A29]/60 mt-8">
+        <p class="font-serif-kr">하루의 끝에서, 당신의 모든 순간이 빛나기를.</p>
+    </footer>
+
+    <!-- 커스텀 알림 토스트 (alert 대체) -->
+    <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-full bg-[#3A3532] dark:bg-[#F5F2EB] text-white dark:text-[#22201F] text-xs sm:text-sm shadow-lg opacity-0 pointer-events-none transition-all duration-300 flex items-center gap-2">
+        <i data-lucide="check-circle-2" class="w-4 h-4 text-[#E6D5C3] dark:text-[#4A423D]"></i>
+        <span id="toast-message">저장되었습니다.</span>
+    </div>
+
+    <!-- 나만의 아이콘 추가 모달 -->
+    <div id="custom-icon-modal" class="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs hidden items-center justify-center p-4">
+        <div class="bg-[#FAF7F2] dark:bg-[#22201F] rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-[#EFE9E0] dark:border-[#363331] flex flex-col gap-4 animate-fade-in">
+            <div class="flex justify-between items-center">
+                <h3 class="font-serif-kr font-bold text-base">나만의 아이콘 만들기</h3>
+                <button id="close-icon-modal" class="p-1.5 rounded-full hover:bg-black/5 dark:hover:bg-white/5">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="flex flex-col gap-3">
+                <div>
+                    <label class="text-xs text-[#7A6F67] block mb-1">이모지 선택 (키보드 이모지 입력)</label>
+                    <input type="text" id="new-icon-emoji" maxlength="2" placeholder="예: ☕, 🎧, 🍀" class="w-full px-4 py-2.5 rounded-xl bg-white dark:bg-[#2C2A29] border border-[#EAE3D9] dark:border-[#3D3A37] text-center text-2xl focus:outline-none">
+                </div>
+                <div>
+                    <label class="text-xs text-[#7A6F67] block mb-1">아이콘 이름</label>
+                    <input type="text" id="new-icon-label" maxlength="6" placeholder="예: 커피한잔, 산책" class="w-full px-4 py-2 rounded-xl bg-white dark:bg-[#2C2A29] border border-[#EAE3D9] dark:border-[#3D3A37] text-sm focus:outline-none">
+                </div>
+                <div>
+                    <label class="text-xs text-[#7A6F67] block mb-1.5">배경 색상</label>
+                    <div class="flex justify-between gap-2" id="color-picker-row">
+                        <button type="button" data-bg="#FDE047" class="color-choice w-8 h-8 rounded-full bg-[#FDE047] ring-2 ring-offset-2 ring-[#4A423D]"></button>
+                        <button type="button" data-bg="#86EFAC" class="color-choice w-8 h-8 rounded-full bg-[#86EFAC]"></button>
+                        <button type="button" data-bg="#6EE7B7" class="color-choice w-8 h-8 rounded-full bg-[#6EE7B7]"></button>
+                        <button type="button" data-bg="#93C5FD" class="color-choice w-8 h-8 rounded-full bg-[#93C5FD]"></button>
+                        <button type="button" data-bg="#FDBA74" class="color-choice w-8 h-8 rounded-full bg-[#FDBA74]"></button>
+                        <button type="button" data-bg="#D8B4FE" class="color-choice w-8 h-8 rounded-full bg-[#D8B4FE]"></button>
+                        <button type="button" data-bg="#CBD5E1" class="color-choice w-8 h-8 rounded-full bg-[#CBD5E1]"></button>
+                    </div>
+                </div>
+            </div>
+            <button id="save-custom-icon-btn" class="w-full py-2.5 mt-2 rounded-full bg-[#4A423D] text-white text-sm font-medium hover:bg-[#332D2A]">
+                아이콘 추가하기
+            </button>
+        </div>
+    </div>
+
+    <!-- 이미지 미리보기 및 저장 모달 -->
+    <div id="share-modal" class="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs hidden items-center justify-center p-4">
+        <div class="bg-[#FAF7F2] dark:bg-[#22201F] rounded-3xl max-w-md w-full p-6 shadow-2xl border border-[#EFE9E0] dark:border-[#363331] flex flex-col gap-5 animate-fade-in">
+            <div class="flex justify-between items-center">
+                <h3 class="font-serif-kr font-bold text-base">감성 카드로 간직하기</h3>
+                <button id="close-modal" class="p-1.5 rounded-full hover:bg-black/5 dark:hover:bg-white/5">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- 캡처될 감성 카드 영역 -->
+            <div id="capture-area" class="p-8 rounded-2xl bg-[#FDFBF7] text-[#3A3532] border border-[#EAE3D9] shadow-inner flex flex-col justify-between min-h-[260px] relative overflow-hidden">
+                <!-- 장식용 은은한 원 -->
+                <div id="card-bg-accent" class="w-32 h-32 rounded-full bg-[#FDE8E8] blur-2xl opacity-60 absolute -top-8 -right-8 pointer-events-none"></div>
+                
+                <div class="flex justify-between items-center text-xs text-[#8C827A] z-10">
+                    <span id="modal-date">2026. 11. 30</span>
+                    <span id="modal-mood" class="px-2.5 py-0.5 rounded-full bg-white/80 border border-[#EAE3D9]">☀️ 따뜻함</span>
+                </div>
+
+                <div class="my-8 z-10 flex flex-col items-center gap-3">
+                    <div id="modal-bean-icon" class="w-12 h-12 rounded-full flex items-center justify-center shadow-xs"></div>
+                    <p id="modal-text" class="font-serif-kr text-xl leading-relaxed text-center break-keep text-[#2C2825]">
+                        "오늘의 한 줄 내용이 여기에 표시됩니다."
+                    </p>
+                </div>
+
+                <div class="text-center text-[11px] text-[#A89F96] font-serif-kr z-10">
+                    오늘의 한 줄 · 감성 일기장
+                </div>
+            </div>
+
+            <div class="flex gap-2">
+                <button id="download-img-btn" class="flex-1 py-3 rounded-full bg-[#4A423D] text-white text-sm font-medium hover:bg-[#332D2A] transition-colors flex items-center justify-center gap-2">
+                    <i data-lucide="download" class="w-4 h-4"></i>
+                    <span>이미지로 저장</span>
+                </button>
+                <button id="copy-text-btn" class="px-4 py-3 rounded-full border border-[#D6CEC5] dark:border-[#44403C] text-sm hover:bg-black/5 dark:hover:bg-white/5 transition-colors flex items-center justify-center gap-1.5">
+                    <i data-lucide="copy" class="w-4 h-4"></i>
+                    <span>글귀 복사</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 삭제 확인 모달 (confirm 대체) -->
+    <div id="delete-modal" class="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs hidden items-center justify-center p-4">
+        <div class="bg-white dark:bg-[#22201F] rounded-2xl max-w-xs w-full p-6 shadow-xl border border-[#EFE9E0] dark:border-[#363331] text-center flex flex-col gap-4">
+            <p class="font-serif-kr text-sm text-[#3A3532] dark:text-[#F5F2EB]">이 소중한 기록을 정말 지우시겠어요?</p>
+            <div class="flex gap-2 justify-center mt-2">
+                <button id="cancel-delete" class="flex-1 py-2 rounded-full border border-[#E6D5C3] dark:border-[#363331] text-xs">남겨두기</button>
+                <button id="confirm-delete" class="flex-1 py-2 rounded-full bg-rose-500 text-white text-xs">지우기</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 아이콘 초기화
+        lucide.createIcons();
+
+        // 감성 질문 목록
+        const PROMPTS = [
+            "오늘 당신의 마음을 가장 따뜻하게 울린 순간은 무엇인가요?",
+            "스쳐 지나간 풍경이나 말 한마디 중 기억하고 싶은 것이 있나요?",
+            "오늘 나 자신에게 가장 해주고 싶은 칭찬 한 마디는 무엇인가요?",
+            "작지만 확실하게 나를 미소 짓게 만든 일은 무엇이었나요?",
+            "오늘 하루가 한 편의 영화라면, 가장 명장면은 언제였나요?",
+            "누군가에게 고마움을 느꼈던 찰나의 순간을 기록해보세요."
+        ];
+
+        // 하루콩 스타일 기본 아이콘 세트 (귀여운 표정 콩 SVG + 날씨/감정 이모지)
+        const DEFAULT_ICONS = [
+            { id: 'happy-yellow', label: '최고행복', bg: '#FDE047', type: 'bean', face: 'laugh' },
+            { id: 'smile-light', label: '기분좋음', bg: '#BEF264', type: 'bean', face: 'smile' },
+            { id: 'calm-green', label: '평온함', bg: '#86EFAC', type: 'bean', face: 'calm' },
+            { id: 'soso-teal', label: '그럭저럭', bg: '#6EE7B7', type: 'bean', face: 'neutral' },
+            { id: 'sad-dark', label: '우울함', bg: '#4ADE80', type: 'bean', face: 'sad' },
+            { id: 'cry-gray', label: '눈물펑펑', bg: '#94A3B8', type: 'bean', face: 'cry' },
+            { id: 'weather-sun', label: '맑음', bg: '#FEF08A', type: 'emoji', emoji: '☀️' },
+            { id: 'weather-rain', label: '비옴', bg: '#BAE6FD', type: 'emoji', emoji: '☔' }
+        ];
+
+        // SVG 표정 생성기 (이미지 속 귀여운 동그라미 캐릭터 구현)
+        function getBeanSVG(face, sizeClass = "w-7 h-7") {
+            const faces = {
+                laugh: `<svg viewBox="0 0 36 36" class="${sizeClass}">
+                    <circle cx="12" cy="14" r="2.2" fill="#1E293B"/>
+                    <circle cx="24" cy="14" r="2.2" fill="#1E293B"/>
+                    <path d="M11 19 C11 26, 25 26, 25 19 Z" fill="#1E293B"/>
+                </svg>`,
+                smile: `<svg viewBox="0 0 36 36" class="${sizeClass}">
+                    <circle cx="12" cy="15" r="2" fill="#1E293B"/>
+                    <circle cx="24" cy="15" r="2" fill="#1E293B"/>
+                    <path d="M13 20 Q18 24 23 20" stroke="#1E293B" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+                </svg>`,
+                calm: `<svg viewBox="0 0 36 36" class="${sizeClass}">
+                    <path d="M10 15 Q12 13 14 15" stroke="#1E293B" stroke-width="2" fill="none" stroke-linecap="round"/>
+                    <path d="M22 15 Q24 13 26 15" stroke="#1E293B" stroke-width="2" fill="none" stroke-linecap="round"/>
+                    <path d="M14 21 Q18 23 22 21" stroke="#1E293B" stroke-width="2" fill="none" stroke-linecap="round"/>
+                </svg>`,
+                neutral: `<svg viewBox="0 0 36 36" class="${sizeClass}">
+                    <circle cx="12" cy="16" r="2" fill="#1E293B"/>
+                    <circle cx="24" cy="16" r="2" fill="#1E293B"/>
+                    <line x1="14" y1="22" x2="22" y2="22" stroke="#1E293B" stroke-width="2.2" stroke-linecap="round"/>
+                </svg>`,
+                sad: `<svg viewBox="0 0 36 36" class="${sizeClass}">
+                    <circle cx="12" cy="16" r="2" fill="#1E293B"/>
+                    <circle cx="24" cy="16" r="2" fill="#1E293B"/>
+                    <path d="M13 23 Q18 19 23 23" stroke="#1E293B" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+                </svg>`,
+                cry: `<svg viewBox="0 0 36 36" class="${sizeClass}">
+                    <path d="M10 16 L14 14" stroke="#1E293B" stroke-width="2" stroke-linecap="round"/>
+                    <path d="M26 16 L22 14" stroke="#1E293B" stroke-width="2" stroke-linecap="round"/>
+                    <path d="M12 24 C12 19, 24 19, 24 24 Z" fill="#1E293B"/>
+                    <circle cx="26" cy="20" r="2" fill="#E0F2FE"/>
+                </svg>`
+            };
+            return faces[face] || faces.smile;
+        }
+
+        // 아이콘 HTML 렌더링 헬퍼
+        function renderIconVisual(iconObj, sizeClass = "w-7 h-7", textClass = "text-lg") {
+            if (!iconObj) return '';
+            if (iconObj.type === 'bean') {
+                return getBeanSVG(iconObj.face, sizeClass);
+            }
+            return `<span class="${textClass} leading-none select-none">${iconObj.emoji}</span>`;
+        }
+
+        // 상태 관리 변수
+        let customIcons = JSON.parse(localStorage.getItem('oneLineDiary_customIcons')) || [];
+        let allIcons = [...DEFAULT_ICONS, ...customIcons];
+        // 날짜 키 기반 저장소 (YYYY-MM-DD -> entry 객체)
+        let entriesMap = JSON.parse(localStorage.getItem('oneLineDiary_entriesMap')) || {};
+        
+        const today = new Date();
+        let currentYear = today.getFullYear();
+        let currentMonth = today.getMonth(); // 0-indexed
+        let selectedDateKey = toDateKey(today);
+        let selectedIconId = allIcons[0].id;
+        let currentFilter = 'all';
+        let deleteTargetKey = null;
+        let newIconBg = '#FDE047';
+
+        // 날짜 키 변환 (YYYY-MM-DD)
+        function toDateKey(dateObj) {
+            const y = dateObj.getFullYear();
+            const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+            const d = String(dateObj.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        // 날짜 키 파싱
+        function parseDateKey(key) {
+            const [y, m, d] = key.split('-').map(Number);
+            return new Date(y, m - 1, d);
+        }
+
+        // 초기 샘플 데이터 세팅 (첫 방문 시)
+        if (Object.keys(entriesMap).length === 0 && !localStorage.getItem('oneLineDiary_visited_v2')) {
+            const sampleDates = [
+                { offset: -1, iconId: 'happy-yellow', text: "퇴근길 버스 창밖으로 번지던 노을빛이 마치 수고했다고 토닥여주는 것 같았다.", fav: true },
+                { offset: -2, iconId: 'calm-green', text: "좋아하는 노래가 카페에서 우연히 흘러나왔을 때의 그 작은 전율.", fav: false },
+                { offset: -3, iconId: 'smile-light', text: "", fav: false }, // 아이콘만 남긴 날 예시
+                { offset: -5, iconId: 'sad-dark', text: "비가 와서 조금 센치했지만 따뜻한 차 한 잔으로 마음을 달랬다.", fav: false },
+                { offset: -6, iconId: 'happy-yellow', text: "오랜 친구와 나눈 짧은 통화가 큰 힘이 되었다.", fav: true }
+            ];
+
+            sampleDates.forEach(item => {
+                const d = new Date();
+                d.setDate(today.getDate() + item.offset);
+                const key = toDateKey(d);
+                entriesMap[key] = {
+                    dateKey: key,
+                    iconId: item.iconId,
+                    text: item.text,
+                    isFavorite: item.fav,
+                    updatedAt: d.getTime()
+                };
+            });
+            saveToStorage();
+            localStorage.setItem('oneLineDiary_visited_v2', 'true');
+        }
+
+        // 날짜 포맷 함수
+        function formatDate(dateObj, formatType = 'full') {
+            const year = dateObj.getFullYear();
+            const month = dateObj.getMonth() + 1;
+            const day = dateObj.getDate();
+            const days = ['일', '월', '화', '수', '목', '금', '토'];
+            const dayName = days[dateObj.getDay()];
+            if (formatType === 'short') return `${year}. ${String(month).padStart(2, '0')}. ${String(day).padStart(2, '0')}`;
+            if (formatType === 'badge') return `${month}월 ${day}일 (${dayName})`;
+            return `${year}년 ${month}월 ${day}일 ${dayName}요일`;
+        }
+
+        function saveToStorage() {
+            localStorage.setItem('oneLineDiary_entriesMap', JSON.stringify(entriesMap));
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-message').textContent = msg;
+            toast.classList.remove('opacity-0', 'pointer-events-none');
+            toast.classList.add('opacity-100');
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'pointer-events-none');
+                toast.classList.remove('opacity-100');
+            }, 2400);
+        }
+
+        // 다크모드 테마 설정
+        const themeToggleBtn = document.getElementById('theme-toggle');
+        function initTheme() {
+            const savedTheme = localStorage.getItem('oneLineDiary_theme');
+            if (savedTheme === 'dark' || (!savedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                document.documentElement.classList.add('dark');
+                document.body.classList.replace('bg-[#FAF7F2]', 'bg-[#181716]');
+                document.body.classList.replace('text-[#3A3532]', 'text-[#EAE6DF]');
+            }
+        }
+        themeToggleBtn.addEventListener('click', () => {
+            const isDark = document.documentElement.classList.toggle('dark');
+            if (isDark) {
+                document.body.classList.replace('bg-[#FAF7F2]', 'bg-[#181716]');
+                document.body.classList.replace('text-[#3A3532]', 'text-[#EAE6DF]');
+                localStorage.setItem('oneLineDiary_theme', 'dark');
+            } else {
+                document.body.classList.replace('bg-[#181716]', 'bg-[#FAF7F2]');
+                document.body.classList.replace('text-[#EAE6DF]', 'text-[#3A3532]');
+                localStorage.setItem('oneLineDiary_theme', 'light');
+            }
+        });
+
+        // 상단 뷰 전환 (캘린더 뷰 vs 한 줄 모아보기 뷰)
+        const viewCalendarBtn = document.getElementById('view-calendar-btn');
+        const viewListBtn = document.getElementById('view-list-btn');
+        const calendarSection = document.getElementById('calendar-section');
+        const editorSection = document.getElementById('editor-section');
+        const timelineSection = document.getElementById('timeline-section');
+
+        viewCalendarBtn.addEventListener('click', () => {
+            viewCalendarBtn.className = 'px-3 py-1.5 rounded-full text-xs font-medium bg-[#4A423D] text-white dark:bg-[#E6D5C3] dark:text-[#22201F] transition-all flex items-center gap-1.5';
+            viewListBtn.className = 'px-3 py-1.5 rounded-full text-xs font-medium text-[#7A6F67] dark:text-[#A8A29E] hover:text-[#3A3532] transition-all flex items-center gap-1.5';
+            calendarSection.classList.remove('hidden');
+            editorSection.classList.remove('hidden');
+            timelineSection.classList.add('hidden');
+            timelineSection.classList.remove('flex');
+        });
+
+        viewListBtn.addEventListener('click', () => {
+            viewListBtn.className = 'px-3 py-1.5 rounded-full text-xs font-medium bg-[#4A423D] text-white dark:bg-[#E6D5C3] dark:text-[#22201F] transition-all flex items-center gap-1.5';
+            viewCalendarBtn.className = 'px-3 py-1.5 rounded-full text-xs font-medium text-[#7A6F67] dark:text-[#A8A29E] hover:text-[#3A3532] transition-all flex items-center gap-1.5';
+            calendarSection.classList.add('hidden');
+            editorSection.classList.add('hidden');
+            timelineSection.classList.remove('hidden');
+            timelineSection.classList.add('flex');
+            renderTimeline();
+        });
+
+        // 캘린더 렌더링 (하루콩 스타일)
+        function renderCalendar() {
+            const monthTitle = document.getElementById('calendar-month-title');
+            const grid = document.getElementById('calendar-grid');
+            monthTitle.textContent = `${currentYear}년 ${currentMonth + 1}월`;
+            grid.innerHTML = '';
+
+            const firstDay = new Date(currentYear, currentMonth, 1).getDay();
+            const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+            const todayKey = toDateKey(new Date());
+
+            // 앞쪽 빈 칸
+            for (let i = 0; i < firstDay; i++) {
+                const emptyCell = document.createElement('div');
+                emptyCell.className = 'w-10 h-14';
+                grid.appendChild(emptyCell);
+            }
+
+            // 날짜 셀 생성
+            for (let day = 1; day <= daysInMonth; day++) {
+                const dateObj = new Date(currentYear, currentMonth, day);
+                const dateKey = toDateKey(dateObj);
+                const entry = entriesMap[dateKey];
+                const iconObj = entry ? allIcons.find(ic => ic.id === entry.iconId) || allIcons[0] : null;
+                const isSelected = dateKey === selectedDateKey;
+                const isToday = dateKey === todayKey;
+
+                const cell = document.createElement('button');
+                cell.type = 'button';
+                cell.className = 'flex flex-col items-center gap-1 group focus:outline-none';
+                cell.onclick = () => selectDate(dateKey);
+
+                // 동그라미 아이콘 영역
+                const circleStyle = iconObj 
+                    ? `background-color: ${iconObj.bg};` 
+                    : '';
+                const circleBaseClass = iconObj
+                    ? 'bean-circle w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center shadow-xs relative'
+                    : 'bean-circle w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center bg-[#F2ECE4]/80 dark:bg-[#2C2A29] border border-dashed border-[#D6CEC5] dark:border-[#3F3B38] text-[#C5BDB6] dark:text-[#57534E]';
+
+                const selectedRing = isSelected ? 'ring-2 ring-offset-2 ring-[#4A423D] dark:ring-[#E6D5C3] dark:ring-offset-[#22201F]' : '';
+
+                // 한 줄 일기가 함께 작성된 날은 작은 점 표시
+                const hasNoteDot = (entry && entry.text && entry.text.trim().length > 0)
+                    ? `<span class="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#4A423D] dark:bg-[#F5F2EB] border-2 border-white dark:border-[#22201F]" title="한 줄 기록 있음"></span>`
+                    : '';
+
+                // 날짜 숫자 스타일 (오늘 날짜는 이미지처럼 초록/갈색 알약 배지)
+                const dayLabelClass = isToday
+                    ? 'px-2 py-0.2 rounded-full bg-[#4A423D] dark:bg-[#E6D5C3] text-white dark:text-[#22201F] text-[10px] font-bold'
+                    : (isSelected ? 'text-[11px] font-bold text-[#3A3532] dark:text-[#F5F2EB]' : 'text-[11px] text-[#8C827A]');
+
+                cell.innerHTML = `
+                    <div class="${circleBaseClass} ${selectedRing}" style="${circleStyle}">
+                        ${iconObj ? renderIconVisual(iconObj, "w-7 h-7 sm:w-8 sm:h-8", "text-lg sm:text-xl") : '<span class="text-xs opacity-40">+</span>'}
+                        ${hasNoteDot}
+                    </div>
+                    <span class="${dayLabelClass}">${day}</span>
+                `;
+                grid.appendChild(cell);
+            }
+        }
+
+        // 월 이동 버튼
+        document.getElementById('prev-month').addEventListener('click', () => {
+            currentMonth--;
+            if (currentMonth < 0) {
+                currentMonth = 11;
+                currentYear--;
+            }
+            renderCalendar();
+        });
+
+        document.getElementById('next-month').addEventListener('click', () => {
+            currentMonth++;
+            if (currentMonth > 11) {
+                currentMonth = 0;
+                currentYear++;
+            }
+            renderCalendar();
+        });
+
+        // 아이콘 선택 그리드 렌더링
+        function renderIconSelector() {
+            const grid = document.getElementById('icon-selector-grid');
+            grid.innerHTML = '';
+
+            allIcons.forEach(icon => {
+                const isSelected = icon.id === selectedIconId;
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = `flex flex-col items-center gap-1.5 p-2 rounded-2xl transition-all ${
+                    isSelected 
+                        ? 'bg-[#FAF3EB] dark:bg-[#2F2C2A] ring-1 ring-[#4A423D] dark:ring-[#E6D5C3]' 
+                        : 'hover:bg-[#FAF7F2] dark:hover:bg-[#2A2826]'
+                }`;
+                btn.onclick = () => {
+                    selectedIconId = icon.id;
+                    renderIconSelector();
+                };
+
+                btn.innerHTML = `
+                    <div class="w-10 h-10 rounded-full flex items-center justify-center shadow-xs" style="background-color: ${icon.bg};">
+                        ${renderIconVisual(icon, "w-7 h-7", "text-lg")}
+                    </div>
+                    <span class="text-[11px] text-[#5C534E] dark:text-[#D6CEC5] truncate max-w-full">${icon.label}</span>
+                `;
+                grid.appendChild(btn);
+            });
+        }
+
+        // 특정 날짜 선택 시 에디터 상태 동기화
+        function selectDate(dateKey) {
+            selectedDateKey = dateKey;
+            const dateObj = parseDateKey(dateKey);
+            document.getElementById('selected-date-badge').textContent = formatDate(dateObj, 'badge');
+
+            const existing = entriesMap[dateKey];
+            const diaryInput = document.getElementById('diary-input');
+            const deleteDayBtn = document.getElementById('delete-day-btn');
+
+            if (existing) {
+                selectedIconId = existing.iconId;
+                diaryInput.value = existing.text || '';
+                deleteDayBtn.classList.remove('hidden');
+            } else {
+                selectedIconId = allIcons[0].id;
+                diaryInput.value = '';
+                deleteDayBtn.classList.add('hidden');
+            }
+
+            document.getElementById('char-count').textContent = `${diaryInput.value.length} / 100`;
+            renderCalendar();
+            renderIconSelector();
+        }
+
+        // 저장하기 (아이콘만 선택해도 저장 가능!)
+        document.getElementById('save-btn').addEventListener('click', () => {
+            const text = document.getElementById('diary-input').value.trim();
+            const existing = entriesMap[selectedDateKey];
+
+            entriesMap[selectedDateKey] = {
+                dateKey: selectedDateKey,
+                iconId: selectedIconId,
+                text: text,
+                isFavorite: existing ? existing.isFavorite : false,
+                updatedAt: Date.now()
+            };
+
+            saveToStorage();
+            selectDate(selectedDateKey);
+            showToast(text ? '아이콘과 한 줄이 함께 기록되었습니다.' : '오늘의 아이콘이 캘린더에 남았습니다.');
+        });
+
+        // 해당 날짜 기록 비우기
+        document.getElementById('delete-day-btn').addEventListener('click', () => {
+            deleteTargetKey = selectedDateKey;
+            document.getElementById('delete-modal').classList.remove('hidden');
+            document.getElementById('delete-modal').classList.add('flex');
+        });
+
+        // 질문 새로고침
+        const dailyPromptEl = document.getElementById('daily-prompt');
+        document.getElementById('refresh-prompt').addEventListener('click', () => {
+            const current = dailyPromptEl.textContent.replace(/"/g, '');
+            const filtered = PROMPTS.filter(p => p !== current);
+            const next = filtered[Math.floor(Math.random() * filtered.length)];
+            dailyPromptEl.textContent = `"${next}"`;
+        });
+
+        // 글자 수 카운트
+        document.getElementById('diary-input').addEventListener('input', (e) => {
+            document.getElementById('char-count').textContent = `${e.target.value.length} / 100`;
+        });
+
+        // 나만의 아이콘 추가 모달 제어
+        const customIconModal = document.getElementById('custom-icon-modal');
+        document.getElementById('open-custom-icon-modal').addEventListener('click', () => {
+            customIconModal.classList.remove('hidden');
+            customIconModal.classList.add('flex');
+        });
+        document.getElementById('close-icon-modal').addEventListener('click', () => {
+            customIconModal.classList.add('hidden');
+            customIconModal.classList.remove('flex');
+        });
+
+        document.querySelectorAll('.color-choice').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.color-choice').forEach(b => b.classList.remove('ring-2', 'ring-offset-2', 'ring-[#4A423D]'));
+                btn.classList.add('ring-2', 'ring-offset-2', 'ring-[#4A423D]');
+                newIconBg = btn.dataset.bg;
+            });
+        });
+
+        document.getElementById('save-custom-icon-btn').addEventListener('click', () => {
+            const emoji = document.getElementById('new-icon-emoji').value.trim();
+            const label = document.getElementById('new-icon-label').value.trim();
+            if (!emoji || !label) {
+                showToast('이모지와 아이콘 이름을 모두 입력해주세요.');
+                return;
+            }
+            const newIcon = {
+                id: 'custom-' + Date.now(),
+                label: label,
+                bg: newIconBg,
+                type: 'emoji',
+                emoji: emoji
+            };
+            customIcons.push(newIcon);
+            localStorage.setItem('oneLineDiary_customIcons', JSON.stringify(customIcons));
+            allIcons = [...DEFAULT_ICONS, ...customIcons];
+            selectedIconId = newIcon.id;
+            
+            document.getElementById('new-icon-emoji').value = '';
+            document.getElementById('new-icon-label').value = '';
+            customIconModal.classList.add('hidden');
+            customIconModal.classList.remove('flex');
+            renderIconSelector();
+            showToast(`'${label}' 아이콘이 추가되었습니다.`);
+        });
+
+        // 타임라인(한 줄 모아보기) 렌더링
+        function renderTimeline() {
+            const listEl = document.getElementById('diary-list');
+            const emptyEl = document.getElementById('empty-state');
+            const countEl = document.getElementById('total-count');
+
+            // 최신 날짜순 정렬
+            let list = Object.values(entriesMap).sort((a, b) => b.dateKey.localeCompare(a.dateKey));
+            if (currentFilter === 'fav') {
+                list = list.filter(item => item.isFavorite);
+            }
+
+            countEl.textContent = list.length;
+            listEl.innerHTML = '';
+
+            if (list.length === 0) {
+                emptyEl.classList.remove('hidden');
+                return;
+            }
+            emptyEl.classList.add('hidden');
+
+            list.forEach(entry => {
+                const dateObj = parseDateKey(entry.dateKey);
+                const iconObj = allIcons.find(ic => ic.id === entry.iconId) || allIcons[0];
+                const hasText = entry.text && entry.text.trim().length > 0;
+
+                const card = document.createElement('article');
+                card.className = 'group bg-white/85 dark:bg-[#22201F]/85 backdrop-blur-xs rounded-2xl p-5 border border-[#EFE9E0] dark:border-[#33302E] hover:shadow-md transition-all flex items-start gap-4';
+
+                card.innerHTML = `
+                    <div class="w-11 h-11 rounded-full flex items-center justify-center shrink-0 shadow-xs mt-0.5" style="background-color: ${iconObj.bg};">
+                        ${renderIconVisual(iconObj, "w-8 h-8", "text-xl")}
+                    </div>
+                    <div class="flex-grow flex flex-col gap-2">
+                        <div class="flex items-center justify-between text-xs text-[#8C827A]">
+                            <div class="flex items-center gap-2">
+                                <span class="font-medium text-[#5C534E] dark:text-[#D6CEC5]">${formatDate(dateObj)}</span>
+                                <span class="px-2 py-0.5 rounded-full bg-[#FAF7F2] dark:bg-[#2C2A29] text-[11px]">${iconObj.label}</span>
+                            </div>
+                            <div class="flex items-center gap-1">
+                                <button onclick="toggleFavorite('${entry.dateKey}')" title="소중한 순간 북마크" class="p-1.5 rounded-full hover:bg-black/5 dark:hover:bg-white/5">
+                                    <i data-lucide="heart" class="w-4 h-4 ${entry.isFavorite ? 'fill-rose-400 text-rose-400' : 'text-[#9A8F86]'}"></i>
+                                </button>
+                                ${hasText ? `
+                                <button onclick="openShareModal('${entry.dateKey}')" title="감성 카드로 저장" class="p-1.5 rounded-full hover:bg-black/5 dark:hover:bg-white/5 text-[#9A8F86]">
+                                    <i data-lucide="image" class="w-4 h-4"></i>
+                                </button>` : ''}
+                                <button onclick="promptDelete('${entry.dateKey}')" title="삭제" class="p-1.5 rounded-full hover:bg-black/5 dark:hover:bg-white/5 text-[#9A8F86] hover:text-rose-500">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <p class="font-serif-kr text-base leading-relaxed ${hasText ? 'text-[#2C2825] dark:text-[#F5F2EB]' : 'text-[#A89F96] italic text-sm'} break-keep">
+                            ${hasText ? escapeHTML(entry.text) : `아이콘으로 남긴 하루 (${iconObj.label})`}
+                        </p>
+                    </div>
+                `;
+                listEl.appendChild(card);
+            });
+            lucide.createIcons();
+        }
+
+        function escapeHTML(str) {
+            return str.replace(/[&<>'"]/g, tag => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
+            }[tag]));
+        }
+
+        window.toggleFavorite = function(dateKey) {
+            if (entriesMap[dateKey]) {
+                entriesMap[dateKey].isFavorite = !entriesMap[dateKey].isFavorite;
+                saveToStorage();
+                renderTimeline();
+            }
+        };
+
+        // 필터 버튼
+        const filterAllBtn = document.getElementById('filter-all');
+        const filterFavBtn = document.getElementById('filter-fav');
+        filterAllBtn.addEventListener('click', () => {
+            currentFilter = 'all';
+            filterAllBtn.className = 'font-medium text-[#3A3532] dark:text-[#F5F2EB] underline underline-offset-4';
+            filterFavBtn.className = 'text-[#8C827A] hover:text-[#3A3532] dark:hover:text-[#F5F2EB]';
+            renderTimeline();
+        });
+        filterFavBtn.addEventListener('click', () => {
+            currentFilter = 'fav';
+            filterFavBtn.className = 'font-medium text-[#3A3532] dark:text-[#F5F2EB] underline underline-offset-4';
+            filterAllBtn.className = 'text-[#8C827A] hover:text-[#3A3532] dark:hover:text-[#F5F2EB]';
+            renderTimeline();
+        });
+
+        // 삭제 모달 제어
+        const deleteModal = document.getElementById('delete-modal');
+        window.promptDelete = function(dateKey) {
+            deleteTargetKey = dateKey;
+            deleteModal.classList.remove('hidden');
+            deleteModal.classList.add('flex');
+        };
+        document.getElementById('cancel-delete').addEventListener('click', () => {
+            deleteModal.classList.add('hidden');
+            deleteModal.classList.remove('flex');
+            deleteTargetKey = null;
+        });
+        document.getElementById('confirm-delete').addEventListener('click', () => {
+            if (deleteTargetKey && entriesMap[deleteTargetKey]) {
+                delete entriesMap[deleteTargetKey];
+                saveToStorage();
+                selectDate(selectedDateKey);
+                renderTimeline();
+                showToast('기록이 지워졌습니다.');
+            }
+            deleteModal.classList.add('hidden');
+            deleteModal.classList.remove('flex');
+            deleteTargetKey = null;
+        });
+
+        // 감성 카드 공유 모달 제어
+        const shareModal = document.getElementById('share-modal');
+        window.openShareModal = function(dateKey) {
+            const entry = entriesMap[dateKey];
+            if (!entry) return;
+            const dateObj = parseDateKey(dateKey);
+            const iconObj = allIcons.find(ic => ic.id === entry.iconId) || allIcons[0];
+
+            document.getElementById('modal-date').textContent = formatDate(dateObj, 'short');
+            document.getElementById('modal-mood').textContent = iconObj.label;
+            document.getElementById('modal-text').textContent = `"${entry.text}"`;
+            document.getElementById('card-bg-accent').style.backgroundColor = iconObj.bg;
+            
+            const modalBean = document.getElementById('modal-bean-icon');
+            modalBean.style.backgroundColor = iconObj.bg;
+            modalBean.innerHTML = renderIconVisual(iconObj, "w-8 h-8", "text-2xl");
+
+            shareModal.classList.remove('hidden');
+            shareModal.classList.add('flex');
+        };
+
+        document.getElementById('close-modal').addEventListener('click', () => {
+            shareModal.classList.add('hidden');
+            shareModal.classList.remove('flex');
+        });
+
+        document.getElementById('download-img-btn').addEventListener('click', () => {
+            const captureArea = document.getElementById('capture-area');
+            html2canvas(captureArea, { scale: 2, backgroundColor: '#FDFBF7' }).then(canvas => {
+                const link = document.createElement('a');
+                link.download = `오늘의한줄_${Date.now()}.png`;
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+                showToast('감성 카드 이미지가 저장되었습니다.');
+            });
+        });
+
+        document.getElementById('copy-text-btn').addEventListener('click', () => {
+            const text = document.getElementById('modal-text').textContent;
+            const date = document.getElementById('modal-date').textContent;
+            const fullText = `${text}\n- ${date}, 오늘의 한 줄`;
+
+            const textarea = document.createElement('textarea');
+            textarea.value = fullText;
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                showToast('글귀가 클립보드에 복사되었습니다.');
+            } catch (err) {
+                showToast('복사에 실패했습니다.');
+            }
+            document.body.removeChild(textarea);
+        });
+
+        // 초기 실행
+        document.getElementById('current-date').textContent = formatDate(today);
+        initTheme();
+        selectDate(selectedDateKey);
+    </script>
+</body>
+</html>
